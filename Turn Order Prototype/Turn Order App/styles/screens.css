@@ -331,7 +331,14 @@
 }
 .game-edit.empty { color: var(--fg-4); font-weight: 200; }
 .panel-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-.lobby-keys { padding-top: 12px; flex-shrink: 0; }
+/* sits over the scrolling lobby: full width, with a shadow cast up onto it */
+.lobby-keys {
+  position: relative; z-index: 3; flex-shrink: 0;
+  margin: 0 -30px; padding: 14px 30px 0;
+  background: var(--bg-elevated);
+  box-shadow: 0 -14px 28px -6px rgba(14, 22, 34, 0.20);
+}
+:root[data-theme="dark"] .lobby-keys { box-shadow: 0 -14px 30px -4px rgba(0, 0, 0, 0.60); }
 .lobby-keys .btn { margin-top: 12px; }
 .keys-hint { text-align: center; font-size: 12px; color: var(--fg-4); margin-bottom: 4px; }
 
