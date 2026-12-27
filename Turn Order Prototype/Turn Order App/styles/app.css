@@ -192,6 +192,7 @@ html, body {
 }
 .uline::placeholder { color: var(--fg-4); font-weight: 200; }
 .uline:focus { border-color: var(--accent); }
+.uline:focus-visible { outline: none; }
 
 /* ---------- index row (01 02 03 …) ---------- */
 .indexrow {

@@ -96,7 +96,7 @@ function GameScreen(props) {
             {passing ? 'Passing…' : 'Tap to end turn'}
           </span>
           {timerOn && !passing && (
-            <span className="turn-secs">{secsLeft}s</span>
+            <span className="turn-secs">{Math.ceil(secsLeft / 60)} min</span>
           )}
         </button>
       </div>

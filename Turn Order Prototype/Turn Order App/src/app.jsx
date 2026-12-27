@@ -27,12 +27,15 @@ function seedPlayers(count, myName) {
 function App() {
   const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
 
-  const [screen, setScreen] = u('home');     // home | join | lobby | game | end
+  const [screen, setScreen] = u('home');     // home | game | end
+  const [sheetOpen, setSheetOpen] = u(false);
+  const [sheetStep, setSheetStep] = u('start'); // start | join | lobby  (home setup sheet)
   const [role, setRole] = u('host');
   const [name, setName] = u('');
+  const [gameName, setGameName] = u('');    // what the table is playing (set in lobby)
   const [code, setCode] = u('4827');
   const [players, setPlayers] = u(() => seedPlayers(4, ''));
-  const [config, setConfig] = u({ timerOn: false, turnSecs: 60, endMode: 'open', fixedRounds: 5 });
+  const [config, setConfig] = u({ timerOn: false, turnSecs: 5 * 60, endMode: 'open', fixedRounds: 5 });
 
   // game runtime
   const [activeIndex, setActiveIndex] = u(0);
@@ -60,7 +63,7 @@ function App() {
 
   // ---- keep demo roster sized to tweak while not mid-game ----
   uE(() => {
-    if (screen === 'home' || screen === 'join') setPlayers(seedPlayers(t.players, name));
+    if (screen === 'home' && sheetStep !== 'lobby') setPlayers(seedPlayers(t.players, name));
   }, [t.players]); // eslint-disable-line
 
   // ---- session clock ----
@@ -74,15 +77,15 @@ function App() {
 
   // ---- navigation ----
   const goCreate = () => {
-    setRole('host'); setPlayers(seedPlayers(t.players, name)); setCode(makeCode()); setScreen('lobby');
+    setRole('host'); setPlayers(seedPlayers(t.players, name)); setCode(makeCode()); setGameName(''); setSheetStep('lobby');
   };
-  const goJoinScreen = () => setScreen('join');
   const goJoin = (c) => {
     setRole('guest');
     const ps = seedPlayers(t.players, name).map((p, i) => i === 0 ? { ...p, host: false } : p);
     ps[1] = { ...ps[1], host: true };          // someone else hosts
-    setPlayers(ps); setCode(c); setScreen('lobby');
+    setPlayers(ps); setCode(c); setGameName(''); setSheetStep('lobby');
   };
+  const leaveTable = () => { setSheetStep('start'); setRole('host'); };
 
   // ---- lobby reorder ----
   const move = (from, to) => setPlayers((arr) => {
@@ -94,11 +97,13 @@ function App() {
     return a;
   });
   const reverse = () => setPlayers((arr) => [...arr].reverse());
+  const removePlayer = (id) => setPlayers((arr) => arr.filter((p) => p.id !== id));
 
   // ---- start ----
   const startGame = (random) => {
     setActiveIndex(random ? (Math.random() * players.length) | 0 : 0);
     setRound(1); setTurns(0); setElapsed(0); startTs.current = Date.now();
+    setSheetOpen(false);
     setScreen('game');
   };
 
@@ -120,25 +125,23 @@ function App() {
   };
 
   const endGame = () => setScreen('end');
-  const playAgain = () => { setScreen('lobby'); };
-  const goHome = () => { setScreen('home'); setRole('host'); };
+  const playAgain = () => { setScreen('home'); setSheetStep('lobby'); setSheetOpen(true); };
+  const goHome = () => { setScreen('home'); setSheetOpen(false); setSheetStep('start'); setRole('host'); };
 
-  const stats = { duration: elapsed, rounds: Math.max(round - (activeIndex === 0 ? 1 : 0), 1), players: players.length, turns };
+  const stats = { game: gameName.trim(), duration: elapsed, rounds: Math.max(round - (activeIndex === 0 ? 1 : 0), 1), players: players.length, turns };
 
   return (
     <React.Fragment>
       <div className="canvas">
         <StatusBar />
         {screen === 'home' && (
-          <HomeScreen name={name} setName={setName} onCreate={goCreate} onJoin={goJoinScreen} theme={t.dark ? 'dark' : 'light'} onTheme={onTheme} />
-        )}
-        {screen === 'join' && (
-          <JoinScreen onBack={goHome} onJoin={goJoin} theme={t.dark ? 'dark' : 'light'} onTheme={onTheme} />
-        )}
-        {screen === 'lobby' && (
-          <LobbyScreen
+          <HomeScreen
+            sheetOpen={sheetOpen} onOpenSheet={() => setSheetOpen(true)} onCloseSheet={() => setSheetOpen(false)}
+            step={sheetStep} setStep={setSheetStep}
+            name={name} setName={setName} onCreate={goCreate} onJoin={goJoin} onLeave={leaveTable}
             code={code} role={role} players={players} move={move} shuffle={shuffle} reverse={reverse}
-            config={config} setConfig={setConfig} onStart={startGame} onBack={goHome}
+            remove={removePlayer} gameName={gameName} setGameName={setGameName}
+            config={config} setConfig={setConfig} onStart={startGame}
             theme={t.dark ? 'dark' : 'light'} onTheme={onTheme}
           />
         )}

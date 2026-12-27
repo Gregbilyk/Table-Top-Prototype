@@ -20,6 +20,9 @@ function Icon({ name, size = 18, style }) {
     timer: <g><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></g>,
     flag: <g><path d="M4 22V4M4 4s1-1 4-1 4 2 7 2 4-1 4-1v11s-1 1-4 1-4-2-7-2-4 1-4 1" /></g>,
     plus: <path d="M12 5v14M5 12h14" />,
+    close: <path d="M18 6L6 18M6 6l12 12" />,
+    trash: <g><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></g>,
+    grip: <g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" /><circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" /></g>,
     minus: <path d="M5 12h14" />,
     play: <path d="M6 4l14 8-14 8V4z" fill="currentColor" stroke="none" />,
   };
