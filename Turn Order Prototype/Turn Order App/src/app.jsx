@@ -15,6 +15,8 @@ const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "players": 4
 }/*EDITMODE-END*/;
 
+const ME = 'p0';   // the player holding this phone
+
 function makeCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
 function seedPlayers(count, myName) {
   return Array.from({ length: count }).map((_, i) => ({
@@ -42,6 +44,8 @@ function App() {
   const [round, setRound] = u(1);
   const [turns, setTurns] = u(0);
   const [elapsed, setElapsed] = u(0);
+  const [trigger, setTrigger] = u(null);     // { by, round } once "End after this round" is called
+  const [dialog, setDialog] = u(null);       // { title, body, action, onConfirm, onCancel }
   const startTs = uR(0);
 
   // ---- apply theme ----
@@ -53,6 +57,11 @@ function App() {
   uE(() => {
     const a = t.accent, x = ACCENTS[a] || ACCENTS['#e8536f'];
     const r = document.documentElement.style;
+    // Rose is the brand default: app.css holds its light and dark values.
+    if (a === TWEAK_DEFAULTS.accent) {
+      ['--accent', '--accent-hover', '--accent-press', '--accent-soft', '--focus-ring', '--stop'].forEach((v) => r.removeProperty(v));
+      return;
+    }
     r.setProperty('--accent', a);
     r.setProperty('--accent-hover', x.h);
     r.setProperty('--accent-press', x.p);
@@ -75,6 +84,10 @@ function App() {
 
   const onTheme = () => setTweak('dark', !t.dark);
 
+  // ---- confirmation dialog ----
+  const ask = (d) => setDialog(d);
+  const closeDialog = (done) => { const d = dialog; setDialog(null); if (done) d.onConfirm(); else d.onCancel?.(); };
+
   // ---- navigation ----
   const goCreate = () => {
     setRole('host'); setPlayers(seedPlayers(t.players, name)); setCode(makeCode()); setGameName(''); setSheetStep('lobby');
@@ -85,7 +98,17 @@ function App() {
     ps[1] = { ...ps[1], host: true };          // someone else hosts
     setPlayers(ps); setCode(c); setGameName(''); setSheetStep('lobby');
   };
-  const leaveTable = () => { setSheetStep('start'); setRole('host'); };
+  const leaveTable = () => ask({
+    title: role === 'host' ? 'Close this table?' : 'Leave this table?',
+    body: role === 'host' ? 'Everyone in the lobby will be sent back to the start.' : 'You can rejoin with the same code.',
+    action: role === 'host' ? 'Close table' : 'Leave',
+    onConfirm: () => { setSheetStep('start'); setRole('host'); },
+  });
+  // closing the sheet keeps you seated in the lobby; otherwise it starts over
+  const closeSheet = () => {
+    setSheetOpen(false);
+    if (sheetStep !== 'lobby') setTimeout(() => setSheetStep('start'), 320);
+  };
 
   // ---- lobby reorder ----
   const move = (from, to) => setPlayers((arr) => {
@@ -102,33 +125,39 @@ function App() {
   // ---- start ----
   const startGame = (random) => {
     setActiveIndex(random ? (Math.random() * players.length) | 0 : 0);
-    setRound(1); setTurns(0); setElapsed(0); startTs.current = Date.now();
+    setRound(1); setTurns(0); setElapsed(0); setTrigger(null); startTs.current = Date.now();
     setSheetOpen(false);
     setScreen('game');
   };
 
   // ---- advance turn ----
   const endTurn = () => {
-    setTurns((n) => n + 1);
-    setActiveIndex((i) => {
-      const next = (i + 1) % players.length;
-      const wrapping = next === 0;
-      if (wrapping) {
-        const nextRound = round + 1;
-        if (config.endMode === 'fixed' && nextRound > config.fixedRounds) {
-          endGame(); return i;
-        }
-        setRound(nextRound);
-      }
-      return next;
-    });
+    setTurns(turns + 1);
+    const next = (activeIndex + 1) % players.length;
+    if (next === 0) {
+      const lastRound = (config.endMode === 'fixed' && round >= config.fixedRounds) || trigger;
+      if (lastRound) return endGame();
+      setRound(round + 1);
+    }
+    setActiveIndex(next);
   };
 
   const endGame = () => setScreen('end');
+  const askEnd = () => ask({
+    title: 'End the game?', body: 'This ends the game for everyone at the table.',
+    action: 'End game', onConfirm: endGame,
+  });
+  const askTrigger = () => ask({
+    title: 'End after this round?', body: 'The current round will finish, then the game ends for everyone.',
+    action: 'End after round',
+    onConfirm: () => setTrigger({ by: players.find((p) => p.id === ME)?.name ?? '', round }),
+  });
   const playAgain = () => { setScreen('home'); setSheetStep('lobby'); setSheetOpen(true); };
   const goHome = () => { setScreen('home'); setSheetOpen(false); setSheetStep('start'); setRole('host'); };
 
-  const stats = { game: gameName.trim(), duration: elapsed, rounds: Math.max(round - (activeIndex === 0 ? 1 : 0), 1), players: players.length, turns };
+  const stats = { game: gameName.trim(), duration: elapsed, players: players.length, turns, trigger,
+    // stopped right at the start of a new round: that round wasn't played
+    rounds: Math.max(round - (activeIndex === 0 && turns > 0 ? 1 : 0), 1) };
 
   return (
     <React.Fragment>
@@ -136,27 +165,29 @@ function App() {
         <StatusBar />
         {screen === 'home' && (
           <HomeScreen
-            sheetOpen={sheetOpen} onOpenSheet={() => setSheetOpen(true)} onCloseSheet={() => setSheetOpen(false)}
+            sheetOpen={sheetOpen} onOpenSheet={() => setSheetOpen(true)} onCloseSheet={closeSheet}
             step={sheetStep} setStep={setSheetStep}
             name={name} setName={setName} onCreate={goCreate} onJoin={goJoin} onLeave={leaveTable}
             code={code} role={role} players={players} move={move} shuffle={shuffle} reverse={reverse}
-            remove={removePlayer} gameName={gameName} setGameName={setGameName}
+            remove={removePlayer} ask={ask} gameName={gameName} setGameName={setGameName}
             config={config} setConfig={setConfig} onStart={startGame}
             theme={t.dark ? 'dark' : 'light'} onTheme={onTheme}
           />
         )}
         {screen === 'game' && (
           <GameScreen
-            players={players} activeIndex={activeIndex} round={round}
+            players={players} activeIndex={activeIndex} round={round} turns={turns}
+            myId={ME} isHost={role === 'host'} trigger={trigger} onTrigger={askTrigger}
             endMode={config.endMode} fixedRounds={config.fixedRounds}
             timerOn={config.timerOn} turnSecs={config.turnSecs} sessionElapsed={elapsed}
-            onEndTurn={endTurn} onEndGame={endGame}
+            onEndTurn={endTurn} onEndGame={askEnd} onSimulateEnd={endGame}
             theme={t.dark ? 'dark' : 'light'} onTheme={onTheme}
           />
         )}
         {screen === 'end' && (
           <EndScreen stats={stats} onAgain={playAgain} onHome={goHome} theme={t.dark ? 'dark' : 'light'} onTheme={onTheme} />
         )}
+        {dialog && <ConfirmDialog {...dialog} onConfirm={() => closeDialog(true)} onCancel={() => closeDialog(false)} />}
       </div>
 
       <TweaksPanel>

@@ -23,6 +23,7 @@ function Icon({ name, size = 18, style }) {
     close: <path d="M18 6L6 18M6 6l12 12" />,
     trash: <g><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></g>,
     grip: <g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" /><circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" /></g>,
+    backspace: <path d="M21 5H8.5L3 12l5.5 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9.5l-5 5M12 9.5l5 5" />,
     minus: <path d="M5 12h14" />,
     play: <path d="M6 4l14 8-14 8V4z" fill="currentColor" stroke="none" />,
   };
@@ -84,7 +85,152 @@ function StatusBar() {
   return <div className="statusbar"><div className="notch" /></div>;
 }
 
+// ---- in-sheet keyboards ----
+// The on-screen keys stand in for the phone's system keyboard. On a computer
+// the real keyboard works too: usePhysicalKeys passes key presses along
+// (onKey returns true when it used the key).
+function usePhysicalKeys(onKey, active = true) {
+  const latest = React.useRef(onKey);
+  latest.current = onKey;
+  React.useEffect(() => {
+    if (!active) return;
+    const h = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target;
+      if (el.closest?.('input, textarea, select, .confirm-card')) return;
+      if (el.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return; // let buttons work
+      if (latest.current(e.key)) e.preventDefault();
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [active]);
+}
+
+// one bare key; keeps focus on the field so physical typing carries on
+function PadKey({ label, children, flex = 1, onPress, disabled, className = '' }) {
+  return (
+    <button type="button" className={'padkey ' + className} style={{ flex }} aria-label={label}
+      disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onPress}>
+      {children}
+    </button>
+  );
+}
+
+// the typed value with a blinking caret, in the name field's style
+function TypedField({ id, label, value, placeholder, size = 'lg', focusOn }) {
+  const el = React.useRef(null);
+  React.useEffect(() => {
+    if (!focusOn) return;
+    const t = setTimeout(() => el.current?.focus({ preventScroll: true }), 60);
+    return () => clearTimeout(t);
+  }, [focusOn]);
+  return (
+    <div id={id} ref={el} tabIndex={0} role="textbox" aria-label={`${label}: ${value || 'empty'}`}
+      className={'typed typed-' + size}>
+      {value && <span className="typed-val">{value}</span>}
+      <span className="typed-caret" />
+      {!value && <span className="typed-ph">{placeholder}</span>}
+    </div>
+  );
+}
+
+// letters with automatic capitals; `numbers` adds 1-0 and a colon (game titles)
+function LetterKeyboard({ value, onChange, maxLength, numbers, onEnter }) {
+  const [shift, setShift] = React.useState(null);          // null = automatic
+  const auto = value.length === 0 || /[\s-]$/.test(value);
+  const upper = shift ?? auto;
+
+  const type = (ch) => {
+    if (value.length >= maxLength) return;
+    if (ch === ' ' && (!value || value.endsWith(' '))) return; // no leading or double spaces
+    onChange(value + ch); setShift(null);
+  };
+  const del = () => { onChange(value.slice(0, -1)); setShift(null); };
+
+  usePhysicalKeys((k) => {
+    if (k === 'Backspace') { del(); return true; }
+    if (k === 'Enter') { onEnter?.(); return true; }
+    if (k === "'") { type('’'); return true; }
+    if (k === ' ' || k === '-' || k === '’' || (k.length === 1 && /\p{L}/u.test(k)) || (numbers && /^[0-9:]$/.test(k))) {
+      type(upper ? k.toUpperCase() : k); return true;
+    }
+    return false;
+  });
+
+  const letters = (row) => row.split('').map((c) => {
+    const ch = upper ? c.toUpperCase() : c;
+    return <PadKey key={c} label={ch} onPress={() => type(ch)}>{ch}</PadKey>;
+  });
+
+  return (
+    <div className="letters">
+      {numbers && <div className="letters-row">{'1234567890'.split('').map((d) =>
+        <PadKey key={d} label={d} onPress={() => type(d)}>{d}</PadKey>)}</div>}
+      <div className="letters-row">{letters('qwertyuiop')}</div>
+      <div className="letters-row letters-inset">{letters('asdfghjkl')}</div>
+      <div className="letters-row">
+        <PadKey label={upper ? 'Shift, on' : 'Shift'} flex={1.5} onPress={() => setShift(!upper)}
+          className={upper ? '' : 'is-dim'}>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6"
+            strokeLinejoin="round" fill={upper ? 'currentColor' : 'none'}>
+            <path d="M12 4l8 8h-4.5v7h-7v-7H4l8-8z" />
+          </svg>
+        </PadKey>
+        {letters('zxcvbnm')}
+        <PadKey label="Delete" flex={1.5} onPress={del} className={value ? '' : 'is-dim'}><Icon name="backspace" size={22} /></PadKey>
+      </div>
+      <div className="letters-row">
+        <PadKey label="Hyphen" flex={1.5} onPress={() => type('-')}>-</PadKey>
+        <PadKey label="Apostrophe" flex={1.5} onPress={() => type('’')}>’</PadKey>
+        {numbers && <PadKey label="Colon" flex={1.5} onPress={() => type(':')}>:</PadKey>}
+        <PadKey label="Space" flex={7} onPress={() => type(' ')}><span className="kicker">space</span></PadKey>
+      </div>
+    </div>
+  );
+}
+
+// 1-9, 0, delete: shared by the room code and the timer's minutes
+function DigitPad({ value, onChange, maxLength, onEnter }) {
+  const add = (d) => { if (value.length < maxLength) onChange(value + d); };
+  const del = () => onChange(value.slice(0, -1));
+  usePhysicalKeys((k) => {
+    if (/^[0-9]$/.test(k)) { add(k); return true; }
+    if (k === 'Backspace') { del(); return true; }
+    if (k === 'Enter') { onEnter?.(); return true; }
+    return false;
+  });
+  return (
+    <div className="digits">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) =>
+        <PadKey key={d} label={d} onPress={() => add(d)}>{d}</PadKey>)}
+      <span />
+      <PadKey label="0" onPress={() => add('0')}>0</PadKey>
+      <PadKey label="Delete" onPress={del} disabled={!value}><Icon name="backspace" size={24} /></PadKey>
+    </div>
+  );
+}
+
+// ---- confirmation dialog (covers the whole phone screen) ----
+function ConfirmDialog({ title, body, action, onConfirm, onCancel }) {
+  return (
+    <div className="confirm-scrim" onClick={onCancel}>
+      <div className="confirm-card" role="alertdialog" aria-modal="true"
+        aria-labelledby="confirm-title" aria-describedby="confirm-body"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
+        <h3 id="confirm-title" className="confirm-title">{title}</h3>
+        <p id="confirm-body" className="confirm-body">{body}</p>
+        <div className="confirm-actions">
+          <button className="btn btn-ghost" autoFocus onClick={onCancel}>Cancel</button>
+          <button className="btn btn-danger" onClick={onConfirm}>{action}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 Object.assign(window, {
+  usePhysicalKeys, TypedField, LetterKeyboard, DigitPad, ConfirmDialog,
   Icon, pad2, fmtClock, initials,
   Kicker, ThemeToggle, BackBtn, Wordmark, IndexRow, StatusBar,
 });

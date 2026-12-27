@@ -151,13 +151,20 @@
   border-radius: 28px 28px 46px 46px;
   box-shadow: 0 -20px 50px -20px rgba(14,22,34,0.3);
   transform: translateY(100%);
-  transition: transform var(--dur-3) var(--ease-spring);
+  visibility: hidden;
+  transition: transform var(--dur-3) var(--ease-spring), visibility 0s linear var(--dur-3);
   border-top: 1px solid var(--border-1);
 }
-.order-sheet.open { transform: translateY(0); }
+.order-sheet.open { transform: translateY(0); visibility: visible;
+  transition: transform var(--dur-3) var(--ease-spring), visibility 0s; }
 .order-sheet-inner { padding: 14px 30px 38px; }
 .order-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--border-3);
   margin: 0 auto 18px; }
+.order-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.order-head .order-toggle { margin-right: -12px; }
+.order-you { color: var(--fg-4); font-weight: 400; }
+.order-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.final-note { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--accent); }
 .order-list { display: flex; flex-direction: column; gap: 2px; }
 .order-item {
   display: flex; align-items: center; gap: 14px;
@@ -263,48 +270,76 @@
 .sheet-head-left { display: flex; align-items: center; gap: 12px; }
 
 .start-panel { display: flex; flex-direction: column; gap: 12px; }
-.start-panel .field { margin-bottom: 10px; }
-.start-panel .btn-primary { color: #ffd6dc; }
+.start-panel .field { margin-bottom: 4px; }
 .join-panel { display: flex; flex-direction: column; }
-.join-panel .keypad { margin-top: 14px; }
-.join-panel .key { aspect-ratio: 2.1/1; }
 
 /* =======================================================================
-   JOIN
+   JOIN: four thin digits on underlines
    ======================================================================= */
-.join-body { flex: 1; display: flex; flex-direction: column; }
-.code-cells { display: flex; gap: 12px; justify-content: center; margin: 8px 0 6px; }
+.code-cells { display: flex; gap: 16px; margin: 12px 0 0; }
 .code-cell {
-  flex: 1; max-width: 70px; aspect-ratio: 3/4;
-  border-radius: var(--r-lg); border: 1.5px solid var(--border-2);
-  background: var(--surface-2);
-  display: grid; place-items: center;
-  font-family: var(--font-display); font-weight: 200; font-size: 46px;
-  color: var(--fg-1); transition: all var(--dur-2) var(--ease-out);
+  flex: 1; height: 70px; text-align: center;
+  border-bottom: 1.5px solid var(--border-2);
+  font-family: var(--font-display); font-weight: 200; font-size: 56px; line-height: 64px;
+  color: var(--fg-1); font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-2) var(--ease-out);
 }
-.code-cell.filled { border-color: var(--fg-1); background: var(--surface); }
-.code-cell.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.code-err { color: var(--stop); text-align: center; font-size: 13px; min-height: 18px;
-  margin-top: 4px; transition: opacity var(--dur-2); }
+.code-cell.filled { border-color: var(--fg-3); }
+.code-cell.active { border-color: var(--accent); }
+.code-err { color: var(--stop); font-size: 13px; min-height: 18px; margin: 8px 0; }
 
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex-shrink: 0; }
-.key {
-  aspect-ratio: 1.7/1;
-  border: 0; background: var(--surface-2); border-radius: var(--r-lg);
-  font-family: var(--font-display); font-weight: 300; font-size: 26px; color: var(--fg-1);
-  cursor: pointer; transition: all var(--dur-1) var(--ease-out);
-  display: grid; place-items: center;
+/* =======================================================================
+   IN-SHEET KEYS: bare numerals and letters, soft pill when pressed
+   ======================================================================= */
+.padkey {
+  min-width: 0; height: 46px; padding: 0; border: 0; border-radius: var(--r-pill);
+  background: transparent; color: var(--fg-1); cursor: pointer;
+  display: grid; place-items: center; touch-action: manipulation;
+  font-family: var(--font-display); font-weight: 300; font-size: 22px;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  transition: background var(--dur-1) var(--ease-out);
 }
-.key:hover { background: var(--surface-3); }
-.key:active { transform: scale(0.94); background: var(--accent-soft); }
-.key.key-flat { background: transparent; color: var(--fg-3); }
-.key.key-flat:hover { background: var(--surface-2); color: var(--fg-1); }
+@media (hover: hover) { .padkey:hover:not(:disabled) { background: var(--surface-2); } }
+.padkey:active:not(:disabled) { background: var(--surface-3); }
+.padkey.is-dim, .padkey:disabled { color: var(--fg-4); }
+.padkey:disabled { cursor: default; }
+.letters { display: flex; flex-direction: column; gap: 6px; }
+.letters-row { display: flex; }
+.letters-inset { padding: 0 5%; }
+.digits { display: grid; grid-template-columns: repeat(3, 1fr); }
+.digits .padkey { height: 58px; font-size: 30px; }
+
+.typed {
+  display: flex; align-items: center; height: 52px; padding: 0 2px; overflow: hidden;
+  border-bottom: 1.5px solid var(--accent); outline: none; cursor: text;
+  font-family: var(--font-display); font-weight: 300; font-size: 30px;
+  letter-spacing: -0.02em; color: var(--fg-1); white-space: pre;
+}
+.typed-md { height: 40px; font-size: 22px; letter-spacing: -0.01em; }
+/* long names keep the end (and the caret) in view */
+.typed-val { min-width: 0; overflow: hidden; display: flex; justify-content: flex-end; }
+.typed-ph { color: var(--fg-4); font-weight: 200; margin-left: 6px; }
+.typed-caret { flex: none; width: 2px; height: 1.13em; margin-left: 2px; border-radius: 2px;
+  background: var(--accent); animation: caret 1s ease-in-out infinite alternate; }
+@keyframes caret { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typed-caret { animation: none; } }
+.game-edit {
+  height: 40px; padding: 0 2px; border: 0; border-bottom: 1.5px solid var(--border-2);
+  background: transparent; cursor: text; text-align: left; color: var(--fg-1);
+  font-family: var(--font-display); font-weight: 300; font-size: 22px; letter-spacing: -0.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.game-edit.empty { color: var(--fg-4); font-weight: 200; }
+.panel-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.lobby-keys { padding-top: 12px; flex-shrink: 0; }
+.lobby-keys .btn { margin-top: 12px; }
+.keys-hint { text-align: center; font-size: 12px; color: var(--fg-4); margin-bottom: 4px; }
 
 /* =======================================================================
    LOBBY
    ======================================================================= */
 .lobby-body { flex: 1; overflow-y: auto; margin: 0 -30px; padding: 0 30px;
-  scrollbar-width: none; }
+  scrollbar-width: none; outline: none; }
 .lobby-body::-webkit-scrollbar { display: none; }
 .code-display {
   display: flex; align-items: center; justify-content: space-between;
@@ -349,7 +384,7 @@
 }
 .prow-idx { font-family: var(--font-display); font-weight: 300; font-size: 18px;
   color: var(--fg-4); min-width: 26px; font-variant-numeric: tabular-nums; }
-.prow-name { flex: 1; font-family: var(--font-body); font-size: 16px; color: var(--fg-1); }
+.prow-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-body); font-size: 16px; color: var(--fg-1); }
 
 /* swipe-revealed action: slides in from the right over the row's end
    (the name stays put); sits fully outside the clipped wrapper at rest */
@@ -439,6 +474,7 @@
   font-family: var(--font-display); font-weight: 200; font-size: 56px;
   letter-spacing: -0.03em; line-height: 0.96; color: var(--fg-1); margin: 10px 0 0;
 }
+.end-note { margin: 12px 0 0; font-size: 13px; color: var(--fg-3); }
 .end-title b { font-weight: 600; color: var(--accent); }
 .stats { margin: 24px 0; }
 .stat-row {
@@ -456,7 +492,6 @@
    GAME NAME — lobby field + end summary row
    ======================================================================= */
 .game-field { margin-top: 22px; }
-.uline.uline-sm { font-size: 22px; padding: 4px 2px 9px; }
 .game-name-ro {
   font-family: var(--font-display); font-weight: 300; font-size: 22px;
   letter-spacing: -0.01em; color: var(--fg-1);
@@ -469,22 +504,18 @@
 }
 
 /* =======================================================================
-   MINUTE STEPPER — typeable centre value
+   MINUTE STEPPER: tap the number to type it
    ======================================================================= */
-.step-input {
-  width: 40px; padding: 2px 0; margin: 0;
-  border: 0; border-bottom: 1.5px solid transparent; border-radius: 0;
-  background: transparent; outline: none;
-  transition: border-color var(--dur-2) var(--ease-out);
-}
-.step-input:hover { border-bottom-color: var(--border-2); }
-.step-input:focus { border-bottom-color: var(--accent); }
+.step-edit { padding: 2px 0; border: 0; border-bottom: 1.5px solid transparent; background: transparent; cursor: text; }
+.step-edit:hover { border-bottom-color: var(--border-2); }
+.step-edit.editing { border-bottom-color: var(--accent); }
+.step-edit.empty { color: var(--fg-4); }
 .step:disabled { opacity: 0.3; cursor: default; }
 .step:disabled:hover { border-color: var(--border-2); }
 .step:disabled:active { transform: none; }
 
 /* =======================================================================
-   CONFIRM DIALOG — remove player
+   CONFIRM DIALOG
    ======================================================================= */
 .confirm-scrim {
   position: absolute; inset: 0; z-index: 30;

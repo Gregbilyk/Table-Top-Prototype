@@ -7,7 +7,8 @@ const RING_LEN = 2 * Math.PI * RING;
 
 function GameScreen(props) {
   const {
-    players, activeIndex, round, endMode, fixedRounds,
+    players, activeIndex, round, turns, endMode, fixedRounds,
+    myId, isHost, trigger, onTrigger, onSimulateEnd,
     timerOn, turnSecs, sessionElapsed,
     onEndTurn, onEndGame, theme, onTheme,
   } = props;
@@ -16,6 +17,8 @@ function GameScreen(props) {
   const [showOrder, setShowOrder] = useState(false);
   const [secsLeft, setSecsLeft] = useState(turnSecs);
   const busy = useRef(false);
+  const latestEndTurn = useRef(onEndTurn);           // always this render's logic
+  latestEndTurn.current = onEndTurn;
 
   const current = players[activeIndex];
   const nextIndex = (activeIndex + 1) % players.length;
@@ -26,24 +29,24 @@ function GameScreen(props) {
     busy.current = true;
     setPassing(true);
     setTimeout(() => {
-      onEndTurn();
+      latestEndTurn.current();
       setPassing(false);
       busy.current = false;
     }, 480);
-  }, [onEndTurn]);
+  }, []);
 
   // ---- per-turn countdown ----
   useEffect(() => {
     setSecsLeft(turnSecs);
     if (!timerOn) return;
+    const start = Date.now();
     const id = setInterval(() => {
-      setSecsLeft((s) => {
-        if (s <= 1) { clearInterval(id); endTurn(); return 0; }
-        return s - 1;
-      });
+      const left = Math.max(0, turnSecs - Math.floor((Date.now() - start) / 1000));
+      setSecsLeft(left);
+      if (left === 0) { clearInterval(id); endTurn(); }
     }, 1000);
     return () => clearInterval(id);
-  }, [activeIndex, timerOn, turnSecs, endTurn]);
+  }, [turns, timerOn, turnSecs, endTurn]);
 
   const pct = timerOn ? Math.max(0, secsLeft / turnSecs) : 1;
   const lowTime = timerOn && pct < 0.25;
@@ -107,14 +110,15 @@ function GameScreen(props) {
         <span className="active-name-txt">{passing ? players[nextIndex].name : current.name}</span>
       </div>
       <div className="active-sub kicker">
-        {passing ? 'Up next' : (activeIndex === 0 && round === 1 ? 'Starting player' : 'Now playing')}
+        {passing ? 'Up next' : turns === 0 ? 'Starting player' : current.id === myId ? 'Your turn' : 'Now playing'}
       </div>
+      {trigger && <p className="final-note">Final round. The game ends when this round finishes.</p>}
 
       {/* expandable turn order + controls */}
       <div className="game-foot">
-        <button className="order-toggle" onClick={() => setShowOrder((v) => !v)}>
-          <Icon name={showOrder ? 'chevDown' : 'chevUp'} size={16} />
-          <span>{showOrder ? 'Hide order' : 'Turn order'}</span>
+        <button className="order-toggle" onClick={() => setShowOrder(true)}>
+          <Icon name="chevUp" size={16} />
+          <span>Turn order</span>
         </button>
       </div>
 
@@ -122,7 +126,12 @@ function GameScreen(props) {
       <div className={'order-sheet' + (showOrder ? ' open' : '')}>
         <div className="order-sheet-inner">
           <div className="order-grip" />
-          <Kicker style={{ marginBottom: 14 }}>Turn order · {players.length} players</Kicker>
+          <div className="order-head">
+            <Kicker>Turn order · {players.length} players</Kicker>
+            <button className="order-toggle" onClick={() => setShowOrder(false)}>
+              <Icon name="chevDown" size={16} /><span>Hide</span>
+            </button>
+          </div>
           <div className="order-list">
             {players.map((p, i) => {
               const isCur = i === activeIndex;
@@ -130,16 +139,20 @@ function GameScreen(props) {
               return (
                 <div key={p.id} className={'order-item' + (isCur ? ' cur' : done ? ' done' : '')}>
                   <span className="order-idx numeral">{pad2(i + 1)}</span>
-                  <span className="order-name">{p.name}</span>
+                  <span className="order-name">{p.name}{p.id === myId && <span className="order-you"> (you)</span>}</span>
                   {p.host && <span className="tag">host</span>}
                   {isCur && <span className="active-dot" style={{ background: 'var(--go)' }} />}
                 </div>
               );
             })}
           </div>
-          <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={onEndGame}>
-            End game
-          </button>
+          <div className="order-actions">
+            {endMode === 'trigger' && !trigger &&
+              <button className="btn btn-ghost" onClick={onTrigger}><Icon name="flag" size={17} />End after this round</button>}
+            {isHost
+              ? <button className="btn btn-ghost" onClick={onEndGame}>End game</button>
+              : <button className="linkbtn" style={{ color: 'var(--accent)' }} onClick={onSimulateEnd}>▶ Simulate host ending</button>}
+          </div>
         </div>
       </div>
       {showOrder && <div className="sheet-scrim" onClick={() => setShowOrder(false)} />}

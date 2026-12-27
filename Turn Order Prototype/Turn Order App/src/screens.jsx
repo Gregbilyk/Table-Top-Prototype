@@ -93,111 +93,66 @@ function HomeSheet(props) {
 
 /* ---------------------------------------------------------- START PANEL */
 function StartPanel({ open, name, setName, onCreate, setStep }) {
-  const input = useR(null);
-  useE(() => {
-    if (!open) return;
-    const id = setTimeout(() => input.current?.focus(), 320);
-    return () => clearTimeout(id);
-  }, [open]);
-
+  const hasName = !!name.trim();
   return (
     <div className="start-panel">
       <div className="field">
-        <label className="kicker" htmlFor="name-input">Your name</label>
-        <input id="name-input" ref={input} className="uline" value={name} maxLength={18}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => {if (e.key === 'Enter' && name.trim()) onCreate();}}
-        placeholder="Name at the table" />
+        <Kicker>Your name</Kicker>
+        <TypedField label="Your name" value={name} placeholder="Name at the table" focusOn={open} />
       </div>
-      <button className="btn btn-primary" onClick={onCreate} disabled={!name.trim()}>
-        Create a table
-      </button>
-      <button className="btn btn-ghost" onClick={() => setStep('join')}>Join a table</button>
-      <div className="home-foot">No account needed</div>
+      {open && <LetterKeyboard value={name} onChange={setName} maxLength={24} onEnter={() => hasName && onCreate()} />}
+      <div className="panel-actions">
+        <button className="btn btn-primary" onClick={onCreate} disabled={!hasName}>Create a table</button>
+        <button className="btn btn-ghost" onClick={() => setStep('join')} disabled={!hasName}>Join a table</button>
+      </div>
+      <div className="home-foot">{hasName ? 'No account needed' : 'Add your name to create or join a table'}</div>
     </div>);
 
 }
 
 /* ----------------------------------------------------------- JOIN PANEL */
+// Any four digits join the demo table. 0000 shows the "not found" state.
 function JoinPanel({ onJoin }) {
   const [code, setCode] = useS('');
-  const [err, setErr] = useS(false);
-
-  const press = (d) => {
-    setErr(false);
-    if (d === 'del') return setCode((c) => c.slice(0, -1));
-    setCode((c) => c.length < 4 ? c + d : c);
-  };
+  const [err, setErr] = useS('');
+  const change = (v) => {setErr('');setCode(v);};
   const go = () => {
-    if (code.length === 4) onJoin(code);else
-    setErr(true);
+    if (code.length < 4) return;
+    if (code === '0000') return setErr('Room not found');
+    onJoin(code);
   };
-
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'go'];
 
   return (
     <div className="join-panel">
-      <div className="code-cells">
+      <Kicker>Room code</Kicker>
+      <div className="code-cells" role="img" aria-label={`Room code, ${code.split('').join(' ') || 'empty'}`}>
         {[0, 1, 2, 3].map((i) =>
         <div key={i} className={'code-cell' + (code[i] ? ' filled' : '') + (i === code.length ? ' active' : '')}>
             {code[i] || ''}
           </div>
         )}
       </div>
-      <div className="code-err" style={{ opacity: err ? 1 : 0 }}>Enter all four digits</div>
-
-      <div className="keypad">
-        {keys.map((k) => {
-          if (k === 'del') return (
-            <button key={k} className="key key-flat" onClick={() => press('del')} aria-label="Delete">
-              <Icon name="back" size={22} />
-            </button>);
-
-          if (k === 'go') return (
-            <button key={k} className="key" style={{ background: 'var(--accent)', color: '#fff' }} onClick={go} aria-label="Join">
-              <Icon name="play" size={20} />
-            </button>);
-
-          return <button key={k} className="key" onClick={() => press(k)}>{k}</button>;
-        })}
-      </div>
+      <div className="code-err" role="status">{err}</div>
+      <DigitPad value={code} onChange={change} maxLength={4} onEnter={go} />
+      <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={go} disabled={code.length < 4}>Join table</button>
     </div>);
 
 }
 
 /* ------------------------------------------------------- MINUTE STEPPER */
-// − [n] +  where n is also a typeable field. The − / + buttons step
-// within min–stepMax; typing (and arrow keys in the field) reaches up to
-// max. Typing is free-form while focused; the value is clamped and
-// committed on blur/Enter (Escape or junk input reverts).
-function MinuteStepper({ value, min, max, stepMax = max, onChange }) {
-  const [draft, setDraft] = useS(null);       // null = not editing
-  const clamp = (n) => Math.max(min, Math.min(max, n));
-  const commit = () => {
-    const n = parseInt(draft, 10);
-    if (!Number.isNaN(n)) onChange(clamp(n));
-    setDraft(null);
-  };
+// − [n] +  The buttons step within min–stepMax; tapping the number opens the
+// digit keys at the bottom of the sheet, which reach the lobby's full range.
+function MinuteStepper({ value, min, stepMax, onChange, editing, draft, onEdit }) {
   return (
     <div className="stepper">
-      <button className="step" disabled={value <= min} onClick={() => onChange(clamp(value - 1))} aria-label="One minute less">
+      <button className="step" disabled={editing || value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label="One minute less">
         <Icon name="minus" size={15} />
       </button>
-      <input
-        className="step-val step-input"
-        type="text" inputMode="numeric" maxLength={2}
-        aria-label={`Minutes per turn, ${min} to ${max}`}
-        value={draft ?? String(value)}
-        onFocus={(e) => {setDraft(String(value));e.target.select();}}
-        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.target.blur();
-          if (e.key === 'Escape') {setDraft(null);e.target.blur();}
-          if (e.key === 'ArrowUp') {e.preventDefault();onChange(clamp(value + 1));setDraft(null);}
-          if (e.key === 'ArrowDown') {e.preventDefault();onChange(clamp(value - 1));setDraft(null);}
-        }} />
-      <button className="step" disabled={value >= stepMax} onClick={() => onChange(Math.min(stepMax, value + 1))} aria-label="One minute more">
+      <button className={'step-val step-edit' + (editing ? ' editing' : '') + (editing && !draft ? ' empty' : '')}
+      onClick={onEdit} aria-label={`${value} minutes per turn. Type a number`}>
+        {editing ? draft || '–' : value}
+      </button>
+      <button className="step" disabled={editing || value >= stepMax} onClick={() => onChange(Math.min(stepMax, value + 1))} aria-label="One minute more">
         <Icon name="plus" size={15} />
       </button>
     </div>);
@@ -206,7 +161,7 @@ function MinuteStepper({ value, min, max, stepMax = max, onChange }) {
 
 /* ---------------------------------------------------------- LOBBY PANEL */
 function LobbyPanel(props) {
-  const { code, role, players, move, shuffle, reverse, remove, config, setConfig, onStart, gameName, setGameName } = props;
+  const { code, role, players, move, shuffle, reverse, remove, config, setConfig, onStart, gameName, setGameName, ask } = props;
   const [copied, setCopied] = useS(false);
   const isHost = role === 'host';
 
@@ -215,6 +170,34 @@ function LobbyPanel(props) {
     setCopied(true);setTimeout(() => setCopied(false), 1400);
   };
   const set = (k, v) => setConfig((c) => ({ ...c, [k]: v }));
+
+  // ---- in-sheet keys: take the place of the start buttons while editing ----
+  const [editing, setEditing] = useS(null);   // null | 'game' | 'minutes'
+  const [minDraft, setMinDraft] = useS('');
+  const bodyRef = useR(null);
+  const timerRef = useR(null);
+  const doneGame = () => {setGameName(gameName.trim());setEditing(null);};
+  const doneMinutes = () => {
+    const n = parseInt(minDraft, 10);
+    if (!Number.isNaN(n)) set('turnSecs', Math.max(1, Math.min(60, n)) * 60); // blank keeps the old value
+    setEditing(null);
+  };
+  const editGame = () => {
+    if (editing === 'minutes') doneMinutes();
+    setEditing('game');
+  };
+  const editMinutes = () => {
+    if (editing === 'game') doneGame();
+    setMinDraft('');setEditing('minutes');
+    bodyRef.current?.focus({ preventScroll: true }); // off the button, so Enter means Done
+  };
+  // the keys cover the bottom of the sheet: keep the edited row in view
+  useE(() => {
+    const el = bodyRef.current;
+    if (!editing || !el) return;
+    const top = editing === 'game' ? 0 : timerRef.current.offsetTop - el.offsetTop - 140;
+    el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }, [editing]);
 
   // ---- drag to reorder (pointer events: mouse + touch) ----
   // drag = { from, over, dy }: the row picked up, the slot it would drop
@@ -265,7 +248,6 @@ function LobbyPanel(props) {
   const swipeRef = useR(null);
   const [swipe, setSwipe] = useS(null);       // { id, off } while finger is down
   const [openId, setOpenId] = useS(null);     // row left sitting open
-  const [confirm, setConfirm] = useS(null);   // player awaiting confirmation
   const canRemove = (p) => isHost && !p.host && players.length > 2;
 
   const swipeDown = (e, p) => {
@@ -296,14 +278,21 @@ function LobbyPanel(props) {
     if (!s) return;
     if (!s.mode) {if (openId === p.id) setOpenId(null);return;} // a tap closes an open row
     setSwipe(null);
-    if (s.off <= -FULL) {setOpenId(p.id);setConfirm(p);} else
+    if (s.off <= -FULL) askRemove(p);else
     setOpenId(s.off < -REVEAL / 2 ? p.id : null);
   };
   const offsetFor = (p) => swipe?.id === p.id ? swipe.off : openId === p.id ? -REVEAL : 0;
 
-  const askRemove = (p) => {setOpenId(p.id);setConfirm(p);};
-  const closeConfirm = () => {setConfirm(null);setOpenId(null);};
-  const doRemove = () => {remove(confirm.id);closeConfirm();};
+  const askRemove = (p) => {
+    setOpenId(p.id);
+    ask({
+      title: `Remove ${p.name}?`,
+      body: `They’ll be taken out of the turn order. They can rejoin with code ${code}.`,
+      action: 'Remove',
+      onConfirm: () => {remove(p.id);setOpenId(null);},
+      onCancel: () => setOpenId(null)
+    });
+  };
 
   const rowStyle = (i) => {
     if (!drag) return undefined;
@@ -315,7 +304,7 @@ function LobbyPanel(props) {
 
   return (
     <React.Fragment>
-      <div className="lobby-body">
+      <div className="lobby-body" ref={bodyRef} tabIndex={-1}>
         <Kicker>Room code</Kicker>
         <div className="code-display">
           <div className="code-big">{code}</div>
@@ -329,10 +318,14 @@ function LobbyPanel(props) {
         {/* game name — host names it; guests see it read-only */}
         {isHost ?
         <div className="field game-field">
-            <label className="kicker" htmlFor="game-input">Game</label>
-            <input id="game-input" className="uline uline-sm" value={gameName} maxLength={32}
-          onChange={(e) => setGameName(e.target.value)}
-          placeholder="What are you playing?" />
+            <Kicker>Game</Kicker>
+            {editing === 'game' ?
+          <TypedField label="Game" value={gameName} placeholder="What are you playing?" size="md" focusOn /> :
+          <button className={'game-edit' + (gameName ? '' : ' empty')} onClick={editGame}
+          aria-label={gameName ? `Game: ${gameName}. Edit` : 'Name the game'}>
+                {gameName || 'What are you playing?'}
+              </button>
+          }
           </div> :
         gameName.trim() &&
         <div className="field game-field">
@@ -400,15 +393,17 @@ function LobbyPanel(props) {
         <React.Fragment>
             {/* settings */}
             <Kicker style={{ marginTop: 28, display: 'block' }}>Per-turn timer</Kicker>
-            <div className="setting-row">
+            <div className="setting-row" ref={timerRef}>
               <span className="setting-label">{config.timerOn ? `${Math.round(config.turnSecs / 60)} min each turn` : 'Off'}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 {config.timerOn &&
               <MinuteStepper
-                value={Math.round(config.turnSecs / 60)} min={1} stepMax={10} max={60}
+                value={Math.round(config.turnSecs / 60)} min={1} stepMax={10}
+                editing={editing === 'minutes'} draft={minDraft} onEdit={editMinutes}
                 onChange={(m) => set('turnSecs', m * 60)} />
               }
-                <button className={'switch' + (config.timerOn ? ' on' : '')} onClick={() => set('timerOn', !config.timerOn)} aria-label="Toggle timer" />
+                <button className={'switch' + (config.timerOn ? ' on' : '')} role="switch" aria-checked={config.timerOn}
+                onClick={() => {if (editing === 'minutes') setEditing(null);set('timerOn', !config.timerOn);}} aria-label="Per-turn timer" />
               </div>
             </div>
 
@@ -419,7 +414,7 @@ function LobbyPanel(props) {
             )}
             </div>
             {config.endMode === 'open' && <p className="seg-desc">Ends when the host calls it.</p>}
-            {config.endMode === 'trigger' && <p className="seg-desc">Any player can fire the end-game trigger — the current round finishes first.</p>}
+            {config.endMode === 'trigger' && <p className="seg-desc">Any player can fire the end-game trigger. The current round finishes first.</p>}
             {config.endMode === 'fixed' &&
           <div className="setting-row" style={{ marginTop: 6 }}>
                 <span className="setting-label">Number of rounds</span>
@@ -436,31 +431,26 @@ function LobbyPanel(props) {
         }
       </div>
 
-      {isHost &&
+      {isHost && editing === 'game' &&
+      <div className="lobby-keys">
+          <LetterKeyboard value={gameName} onChange={setGameName} maxLength={32} numbers onEnter={doneGame} />
+          <button className="btn btn-primary" onClick={doneGame}>Done</button>
+        </div>
+      }
+      {isHost && editing === 'minutes' &&
+      <div className="lobby-keys">
+          <div className="keys-hint">Minutes per turn · 1 to 60</div>
+          <DigitPad value={minDraft} onChange={setMinDraft} maxLength={2} onEnter={doneMinutes} />
+          <button className="btn btn-primary" onClick={doneMinutes}>Done</button>
+        </div>
+      }
+      {isHost && !editing &&
       <div className="lobby-actions">
           <button className="btn btn-ghost" onClick={() => onStart(true)}>Random start</button>
           <button className="btn btn-primary" onClick={() => onStart(false)}>Start game</button>
         </div>
       }
 
-      {/* remove-player confirmation — covers the sheet */}
-      {confirm &&
-      <div className="confirm-scrim" onClick={closeConfirm}>
-          <div className="confirm-card" role="alertdialog" aria-modal="true"
-        aria-labelledby="confirm-title" aria-describedby="confirm-body"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {if (e.key === 'Escape') closeConfirm();}}>
-            <h3 id="confirm-title" className="confirm-title">Remove {confirm.name}?</h3>
-            <p id="confirm-body" className="confirm-body">
-              They’ll be taken out of the turn order. They can rejoin with code {code}.
-            </p>
-            <div className="confirm-actions">
-              <button className="btn btn-ghost" autoFocus onClick={closeConfirm}>Cancel</button>
-              <button className="btn btn-danger" onClick={doRemove}>Remove</button>
-            </div>
-          </div>
-        </div>
-      }
     </React.Fragment>);
 
 }
@@ -478,6 +468,7 @@ function EndScreen({ stats, onAgain, onHome, theme, onTheme }) {
       <div className="end-hero">
         <Kicker>Game over</Kicker>
         <h1 className="end-title">That’s a<br />wrap<b>.</b></h1>
+        {stats.trigger && <p className="end-note">{stats.trigger.by} called the last round (round {stats.trigger.round}).</p>}
       </div>
 
       <div className="stats">
