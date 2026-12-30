@@ -176,6 +176,7 @@ function LobbyPanel(props) {
   const [minDraft, setMinDraft] = useS('');
   const bodyRef = useR(null);
   const timerRef = useR(null);
+  const gameRef = useR(null);
   const doneGame = () => {setGameName(gameName.trim());setEditing(null);};
   const doneMinutes = () => {
     const n = parseInt(minDraft, 10);
@@ -195,7 +196,8 @@ function LobbyPanel(props) {
   useE(() => {
     const el = bodyRef.current;
     if (!editing || !el) return;
-    const top = editing === 'game' ? 0 : timerRef.current.offsetTop - el.offsetTop - 140;
+    const row = editing === 'game' ? gameRef.current : timerRef.current;
+    const top = row.offsetTop - el.offsetTop - Math.max(0, Math.min(150, el.clientHeight - 90));
     el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, [editing]);
 
@@ -317,7 +319,7 @@ function LobbyPanel(props) {
 
         {/* game name — host names it; guests see it read-only */}
         {isHost ?
-        <div className="field game-field">
+        <div className="field game-field" ref={gameRef}>
             <Kicker>Game</Kicker>
             {editing === 'game' ?
           <TypedField label="Game" value={gameName} placeholder="What are you playing?" size="md" focusOn /> :
@@ -467,7 +469,7 @@ function EndScreen({ stats, onAgain, onHome, theme, onTheme }) {
       <div className="end-body">
       <div className="end-hero">
         <Kicker>Game over</Kicker>
-        <h1 className="end-title">That’s a<br />wrap<b>.</b></h1>
+        <h1 className="end-title">That’s a{' '}<br />wrap<b>.</b></h1>
         {stats.trigger && <p className="end-note">{stats.trigger.by} called the last round (round {stats.trigger.round}).</p>}
       </div>
 

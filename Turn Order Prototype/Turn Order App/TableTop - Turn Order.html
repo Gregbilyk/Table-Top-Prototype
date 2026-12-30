@@ -511,7 +511,8 @@ html, body {
 .canvas {
   position: relative;
   width: 400px;
-  height: 858px;
+  height: min(858px, calc(100vh - 56px));      /* shorter windows: shrink, don't scroll */
+  height: min(858px, calc(100dvh - 56px));
   background: var(--canvas);
   border-radius: 46px;
   overflow: hidden;
@@ -675,6 +676,19 @@ html, body {
   background: var(--fg-4); opacity: 0.4;
 }
 
+/* ---------- on a phone: the prototype is the whole screen ---------- */
+button { touch-action: manipulation; }
+@media (max-width: 500px) {
+  html, body { overflow: hidden; overscroll-behavior: none; background: var(--canvas); }
+  #root { min-height: 0; padding: 0; display: block; }
+  .canvas, :root[data-theme="dark"] .canvas {
+    width: 100%; height: 100vh; height: 100dvh;
+    border-radius: 0; box-shadow: none;
+  }
+  .statusbar { display: none; }                  /* the phone has its own */
+  .screen { padding-top: 20px; }
+}
+
 </style>
   <style data-file="styles/screens.css">
 /* TableTop — screen-specific styles (game button, lobby, home, join, end) */
@@ -700,14 +714,15 @@ html, body {
 
 .turn-btn {
   position: relative;
-  width: 290px; height: 290px;
+  --turn-size: min(290px, calc(100vw - 60px), 38vh);
+  width: var(--turn-size); height: var(--turn-size); flex-shrink: 0;
   border: 0; background: transparent; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   -webkit-tap-highlight-color: transparent;
 }
 /* colored disc */
 .turn-disc {
-  position: absolute; inset: 17px;
+  position: absolute; inset: 5.86%;
   border-radius: 50%;
   background: var(--go);
   box-shadow: inset 0 2px 0 rgba(255,255,255,0.25);
@@ -738,7 +753,7 @@ html, body {
   initial-value: 0%;
 }
 .turn-ripples {
-  position: absolute; inset: 17px; z-index: 1;
+  position: absolute; inset: 5.86%; z-index: 1;
   border-radius: 50%; overflow: hidden; pointer-events: none;
 }
 .wipe { position: absolute; inset: 0; }
@@ -785,12 +800,12 @@ html, body {
 
 .turn-num {
   position: relative; z-index: 2;
-  font-size: 108px; font-weight: 200; color: #fff;
+  font-size: calc(var(--turn-size) * 0.372); font-weight: 200; color: #fff;
   letter-spacing: -0.05em; line-height: 1;
 }
 .turn-cta {
   position: relative; z-index: 2;
-  font-family: var(--font-body); font-size: 13px; font-weight: 500;
+  font-family: var(--font-body); font-size: clamp(10.5px, calc(var(--turn-size) * 0.045), 13px); font-weight: 500;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: rgba(255,255,255,0.82); margin-top: 12px;
 }
@@ -902,7 +917,7 @@ html, body {
 .home .home-lead { margin: 0 auto; }
 .start-label {
   position: relative; z-index: 2;
-  font-family: var(--font-display); font-weight: 300; font-size: 38px;
+  font-family: var(--font-display); font-weight: 300; font-size: calc(var(--turn-size) * 0.131);
   line-height: 1.02; letter-spacing: -0.02em; color: #fff;
 }
 
@@ -1165,7 +1180,7 @@ html, body {
 .stats { margin: 24px 0; }
 .stat-row {
   display: flex; align-items: baseline; justify-content: space-between;
-  padding: 13px 0; border-bottom: 1px solid var(--border-1);
+  padding: 11px 0; border-bottom: 1px solid var(--border-1);
 }
 .stat-row:first-child { border-top: 1px solid var(--border-1); }
 .stat-label { font-family: var(--font-body); font-size: 14px; color: var(--fg-3);
@@ -1230,6 +1245,44 @@ html, body {
 .btn-danger:active { transform: scale(0.985); }
 @keyframes confirm-fade { from { opacity: 0; } }
 @keyframes confirm-pop { from { opacity: 0; transform: scale(0.94); } }
+
+/* =======================================================================
+   SMALLER SCREENS
+   ======================================================================= */
+@media (max-width: 500px) {
+  .home-sheet, .order-sheet { border-radius: 28px 28px 0 0; }
+}
+.home-sheet:not(.tall) { overflow-y: auto; }     /* only scrolls if it can't fit */
+.order-sheet { max-height: calc(100% - 44px); overflow-y: auto; }
+.end-body { overflow-y: auto; scrollbar-width: none; }
+.end-body > * { flex-shrink: 0; }
+
+@media (max-height: 820px) {
+  .end-title { font-size: 46px; }
+  .stats { margin: 16px 0; }
+  .stat-row { padding: 9px 0; }
+  .stat-val { font-size: 30px; }
+  .stat-val.stat-val-text { font-size: 20px; }
+}
+@media (max-height: 680px) {
+  .btn { padding: 13px 18px; }
+  .padkey { height: 40px; }
+  .digits .padkey { height: 46px; font-size: 26px; }
+  .letters { gap: 2px; }
+  .panel-actions { flex-direction: row; }
+  .panel-actions .btn { padding-left: 8px; padding-right: 8px; }
+  .home-sheet-inner { padding-bottom: 18px; }
+  .order-grip { margin-bottom: 10px; }
+  .sheet-head { margin-bottom: 12px; }
+  .code-cell { height: 58px; font-size: 44px; line-height: 54px; }
+  .end-title { font-size: 34px; margin-top: 6px; }
+  .end-title br { display: none; }
+  .end-actions { flex-direction: row; }
+  .stat-row { padding: 6px 0; }
+  .stat-val { font-size: 24px; }
+  .active-name-txt { font-size: 26px; }
+  .game-foot { margin-top: 8px; }
+}
 
 </style>
 <style>/* cyrillic-ext */
@@ -35867,6 +35920,7 @@ function LobbyPanel(props) {
   const [minDraft, setMinDraft] = useS('');
   const bodyRef = useR(null);
   const timerRef = useR(null);
+  const gameRef = useR(null);
   const doneGame = () => {setGameName(gameName.trim());setEditing(null);};
   const doneMinutes = () => {
     const n = parseInt(minDraft, 10);
@@ -35886,7 +35940,8 @@ function LobbyPanel(props) {
   useE(() => {
     const el = bodyRef.current;
     if (!editing || !el) return;
-    const top = editing === 'game' ? 0 : timerRef.current.offsetTop - el.offsetTop - 140;
+    const row = editing === 'game' ? gameRef.current : timerRef.current;
+    const top = row.offsetTop - el.offsetTop - Math.max(0, Math.min(150, el.clientHeight - 90));
     el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, [editing]);
 
@@ -36008,7 +36063,7 @@ function LobbyPanel(props) {
 
         {/* game name — host names it; guests see it read-only */}
         {isHost ?
-        <div className="field game-field">
+        <div className="field game-field" ref={gameRef}>
             <Kicker>Game</Kicker>
             {editing === 'game' ?
           <TypedField label="Game" value={gameName} placeholder="What are you playing?" size="md" focusOn /> :
@@ -36158,7 +36213,7 @@ function EndScreen({ stats, onAgain, onHome, theme, onTheme }) {
       <div className="end-body">
       <div className="end-hero">
         <Kicker>Game over</Kicker>
-        <h1 className="end-title">That’s a<br />wrap<b>.</b></h1>
+        <h1 className="end-title">That’s a{' '}<br />wrap<b>.</b></h1>
         {stats.trigger && <p className="end-note">{stats.trigger.by} called the last round (round {stats.trigger.round}).</p>}
       </div>
 
